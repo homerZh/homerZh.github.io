@@ -130,6 +130,8 @@ function renderPlanSummary() {
   $('remaining-target').textContent = loaded ? `剩余计划差额 ${remaining.toLocaleString()} 千卡` : '登录后查看剩余差额';
   $('daily-target').textContent = !loaded ? '日均计划差额：登录后计算' : remaining === 0 ? '日均计划差额 0 千卡（记录目标已达成）' : daily === null ? '计划已到期，无法计算剩余日均差额' : `日均计划差额 ${daily.toLocaleString()} 千卡`;
   $('daily-target').title = loaded && daily !== null ? `${remaining.toLocaleString()} 千卡 ÷ ${daysLeft} 天，向上取整` : '';
+  const currentDailyTarget = remaining === 0 ? 0 : daily;
+  $('week-target').textContent = !loaded ? '—' : currentDailyTarget === null ? '计划已到期' : `${(currentDailyTarget * 7).toLocaleString()} 千卡`;
   $('total-diff').textContent = loaded ? `${total.toLocaleString()} 千卡` : '—';
   $('progress-text').textContent = loaded ? `目标进度 ${(total / targetKcal() * 100).toFixed(1)}%` : '登录后查看';
   $('progress').style.width = `${loaded ? Math.min(100, Math.max(0, total / targetKcal() * 100)) : 0}%`;
@@ -142,7 +144,11 @@ setInterval(refreshPlanDay, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshPlanDay(); });
 function renderWeek(day) {
   const week = exerciseWeek(entries, day);
-  $('week-range').textContent = `${week.days[0].day} 至 ${day}`;
+  const firstDay = week.days[0].day;
+  $('week-range').textContent = `${firstDay} 至 ${day}`;
+  const records = [...meals.filter(r => MEALS.includes(r.meal)), ...entries];
+  const net = totalDifference(records.filter(r => r.day >= firstDay && r.day <= day));
+  $('week-net').textContent = loaded ? `${net.toLocaleString()} 千卡` : '—';
   $('week-summary').textContent = loaded ? `${week.count} 次运动 · ${week.activeDays} 天有运动 · ${week.calories.toLocaleString()} 千卡 · 已记录时长 ${week.minutes} 分钟${week.missing ? `（另有 ${week.missing} 条时长待补充）` : ''}` : '登录后查看';
   const list = $('week-days'); list.replaceChildren();
   if (!loaded) return;
