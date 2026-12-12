@@ -1,0 +1,5 @@
+{
+  "envId":"homer-tools-d9gxx8vmse2a53529",
+  "functionRoot":"./functions",
+  "functions":[{"name":"estimateCalories","runtime":"Nodejs20.19","handler":"index.main","timeout":35,"memorySize":256,"installDependency":true}]
+}

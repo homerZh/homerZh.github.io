@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>饮食热量 · Homer</title><link rel="stylesheet" href="assets/calories.css?v=20261213-2"><script defer src="cloudbase.config.js"></script><script defer src="assets/calories.js?v=20261213-2"></script></head>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>饮食热量 · Homer</title><link rel="stylesheet" href="assets/calories.css?v=20261213-3"><script defer src="cloudbase.config.js"></script><script defer src="assets/calories.js?v=20261213-3"></script></head>
 <body><div class="shell"><header><a href="./">← 工具箱</a><span>饮食热量</span><button id="logout" hidden>退出登录</button></header>
 <main><div class="heading"><div><p class="eyebrow">饮食记录</p><h1>每日热量</h1></div><label class="date-label">查看日期<input type="date" id="date"></label></div>
 <section class="goal"><div><span class="muted">体重目标</span><div class="weight">90 <small>kg</small><span> → </span>75 <small>kg</small></div><p id="period">半年计划</p></div><div class="goal-detail"><span class="muted">计划累计差额</span><strong>115,500 <small>千卡</small></strong><p id="remaining-target"></p><p id="daily-target"></p><small class="muted">剩余差额 ÷ 剩余天数；按北京时间今天计算</small></div></section>
@@ -6,6 +6,19 @@
 <button id="retry" type="button" hidden>重新连接</button><form id="login" hidden><h2>登录后记录</h2><div class="login-fields"><label>用户名<input id="username" value="homer" autocomplete="username" required></label><label>密码<input id="password" type="password" autocomplete="current-password" required></label><button>登录</button></div></form>
 <section class="stats" aria-label="统计"><div><span>已记录摄入</span><strong id="intake">—</strong><small id="coverage">未读取</small></div><div><span>当天净减少</span><strong id="day-diff">—</strong><small>包含加餐与运动消耗</small></div><div><span>计划累计净减少</span><strong id="total-diff">—</strong><small id="progress-text">未读取</small></div></section>
 <div class="progress-track"><div id="progress"></div></div>
+<details id="estimate" class="settings" hidden>
+  <summary>AI 热量估算</summary>
+  <form id="estimate-form">
+    <fieldset>
+      <select aria-label="估算类型" id="estimate-kind"><option value="food">饮食摄入</option><option value="exercise">运动消耗</option></select>
+      <label hidden>体重（kg）<input id="estimate-weight" type="number" min="20" max="400" step="0.1" value="82"></label>
+      <textarea required maxlength="600" rows="3" aria-label="估算描述" id="estimate-text" placeholder="例如：一碗米饭、两颗鸡蛋、半份炒青菜"></textarea>
+      <button>估算热量</button>
+    </fieldset>
+  </form>
+  <p>仅将描述和运动估算所需的体重发给 DeepSeek。结果仅供参考，填入后需手动保存。</p>
+  <div id="estimate-output" role="status"></div>
+</details>
 <div class="section-heading"><h2>三餐记录</h2><span>切换顶部日期查看或修改；未记录计 0</span></div>
 <section id="meals" class="meals"></section>
 <div class="section-heading"><h2>加餐与运动</h2><span>每次分别记录；下方显示当天合计</span></div>

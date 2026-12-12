@@ -122,6 +122,9 @@ function render() {
   $('intake').textContent = loaded ? `${selected.intake.toLocaleString()} 千卡` : '—';
   $('coverage').textContent = loaded ? `${selected.meals} / 3 餐已记录` : '登录后查看';
   $('day-diff').textContent = loaded ? `${selected.net.toLocaleString()} 千卡` : '—';
+  $('estimate').hidden = !loaded;
+  if (!loaded || $('estimate').dataset.day !== day) resetEstimate();
+  $('estimate').dataset.day = day;
   $('meals').replaceChildren(...MEALS.map(m => mealCard(m, day)));
   $('activities').replaceChildren(...ACTIVITY_TYPES.map(k => activityCard(k, day)));
   renderWeek(day);
@@ -316,6 +319,82 @@ $('settings-form').addEventListener('submit', event => { event.preventDefault();
   checked(await db.from('calorie_plan').upsert(next, { onConflict: 'id' }));
   await afterSave('设置已保存，已有餐次的对比基准保持不变。');
 }); });
+const estimateForm = $('estimate-form'), output = $('estimate-output');
+const kindInput = $('estimate-kind'), description = $('estimate-text'), weight = $('estimate-weight');
+let estimateId = 0;
+function resetEstimate() {
+  estimateId++;
+  estimateForm.querySelector('fieldset').disabled = false;
+  description.value = '';
+  output.replaceChildren();
+}
+kindInput.onchange = () => {
+  const exercise = kindInput.value === 'exercise';
+  weight.parentElement.hidden = !exercise;
+  weight.disabled = !exercise;
+  weight.required = exercise;
+  description.placeholder = exercise ? '例如：平路快走 30 分钟，约 3 公里' : '例如：一碗米饭、两颗鸡蛋、半份炒青菜';
+};
+kindInput.onchange();
+estimateForm.oninput = () => output.replaceChildren();
+function fillEstimate(target, result) {
+  if (!loaded || busy) return;
+  const meal = MEALS.indexOf(target);
+  const set = (input,value) => {
+    input.value = value;
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+    return input;
+  };
+  let field;
+  if (meal>=0) {
+    field = set($('meals').children[meal].querySelector('input'),result.total);
+  } else {
+    if (editors[target].id) return alert('请先保存或取消正在编辑的记录。');
+    const form = $('activities').children[ACTIVITY_TYPES.indexOf(target)].querySelector('form');
+    set(form.elements.note,result.items.map(x=>x.name+' '+x.amount).join('、').slice(0,200));
+    field = set(form.elements.calories,result.total);
+    if (target==='exercise') set(form.querySelector('input[type=number]:not([name])'),result.minutes);
+  }
+  field.focus();
+  field.scrollIntoView({block:'center'});
+}
+estimateForm.onsubmit = async event => {
+  event.preventDefault();
+  if (!loaded || busy || !description.value.trim()) return;
+  const id = ++estimateId, kind = kindInput.value, exercise = kind==='exercise';
+  const data = {kind,text:description.value.trim()};
+  if (exercise) data.weight = weight.valueAsNumber;
+  const fields = estimateForm.querySelector('fieldset');
+  fields.disabled = true;
+  output.textContent = '正在估算…';
+  try {
+    const {result} = await app.callFunction({name:'estimateCalories',data});
+    if (id!==estimateId) return;
+    if (result.error || result.question) {
+      output.textContent = result.error || result.question;
+      return;
+    }
+    output.replaceChildren();
+    function line(tag,text) {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      output.append(node);
+      return node;
+    }
+    for (const item of result.items) line('div',item.name+' · '+item.amount+' · '+item.kcal+' 千卡');
+    line('strong',(exercise?'额外消耗':'摄入合计')+'约 '+result.total+' 千卡'+(exercise?' · '+result.minutes+' 分钟':''));
+    line('div','估算范围 '+result.low+'–'+result.high+' 千卡。'+result.reason);
+    for (const target of exercise?['exercise']:[...MEALS,'snack']) {
+      const button = line('button','填入'+names[target]);
+      button.disabled = busy;
+      button.onclick = () => fillEstimate(target,result);
+    }
+  } catch {
+    if (id===estimateId) output.textContent = '云函数调用失败，请检查登录状态和网络后重试。';
+  } finally {
+    if (id===estimateId) fields.disabled = false;
+  }
+};
 auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') { clearPrivate(); status('已退出登录。'); } });
 render();
 void run(async () => {

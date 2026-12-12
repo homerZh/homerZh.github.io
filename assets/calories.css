@@ -52,3 +52,13 @@ button.calendar-day:focus-visible{outline-offset:-3px}
   .calendar-day strong{font-size:15px}
   #calendar .outside strong{font-size:12px}
 }
+#estimate{background:#fffefa}
+#estimate summary{font-size:16px;font-weight:600;color:#385940}
+#estimate fieldset,#estimate-output{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#estimate fieldset{border:0;padding:0;margin:16px 0 0;min-width:0}
+#estimate textarea,#estimate select{padding:10px;border:1px solid #ccd6c5;border-radius:8px;font:inherit;color:inherit;background:white}
+#estimate textarea{width:100%;resize:vertical;line-height:1.6;font-size:16px}
+#estimate input{width:80px}
+#estimate-output>div,#estimate-output>strong{width:100%;overflow-wrap:anywhere}
+#estimate-output strong{font-size:17px;color:#385940}
+#estimate-output button{background:#edf1e7;color:#385940;border-radius:22px}
