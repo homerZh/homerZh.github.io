@@ -1,16 +1,58 @@
+import { MEALS, totalDifference } from './calorie-math.mjs';
+
+export function monthDates(month) {
+  const first = new Date(month + '-01T00:00:00Z');
+  const last = new Date(first);
+  last.setUTCMonth(last.getUTCMonth() + 1, 0);
+  first.setUTCDate(1 - (first.getUTCDay() + 6) % 7);
+  last.setUTCDate(last.getUTCDate() + (7 - last.getUTCDay()) % 7);
+  const days = [];
+  for (let date = first; date <= last; date.setUTCDate(date.getUTCDate() + 1)) {
+    days.push(date.toISOString().slice(0, 10));
+  }
+  return days;
+}
+
+export function dailyTotals(meals, entries) {
+  const records = new Map();
+  for (const row of [...meals.filter(r => MEALS.includes(r.meal)), ...entries]) {
+    if (!records.has(row.day)) records.set(row.day, []);
+    records.get(row.day).push(row);
+  }
+  const totals = new Map();
+  for (const [day, rows] of records) {
+    const exercise = rows.filter(r => r.kind === 'exercise');
+    const food = rows.filter(r => r.kind !== 'exercise');
+    totals.set(day, {
+      intake: food.reduce((sum, r) => sum + r.calories, 0),
+      meals: food.filter(r => r.meal).length,
+      calories: exercise.reduce((sum, r) => sum + r.calories, 0),
+      minutes: exercise.reduce((sum, r) => sum + (r.duration_minutes ?? 0), 0),
+      missing: exercise.filter(r => r.duration_minutes == null).length,
+      count: exercise.length,
+      net: totalDifference(rows)
+    });
+  }
+  return totals;
+}
+
 export function validDuration(value) {
   return value === '' || (Number.isInteger(Number(value)) && Number(value) > 0 && Number(value) <= 1440);
 }
-export function exerciseWeek(entries, endDay) {
+export function weekTotals(totals, endDay) {
   const end = Date.parse(`${endDay}T00:00:00Z`);
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const day = new Date(end - (6 - i) * 86400000).toISOString().slice(0, 10);
-    const rows = entries.filter(r => r.kind === 'exercise' && r.day === day);
-    return { day, count: rows.length, calories: rows.reduce((n,r) => n + r.calories, 0),
-      minutes: rows.reduce((n,r) => n + (r.duration_minutes ?? 0), 0), missing: rows.filter(r => r.duration_minutes == null).length };
-  });
-  return { days, count: days.reduce((n,d) => n + d.count, 0), calories: days.reduce((n,d) => n + d.calories, 0),
-    minutes: days.reduce((n,d) => n + d.minutes, 0), missing: days.reduce((n,d) => n + d.missing, 0), activeDays: days.filter(d => d.count).length };
+  const week = { firstDay: new Date(end - 6 * 86400000).toISOString().slice(0, 10),
+    count: 0, activeDays: 0, calories: 0, minutes: 0, missing: 0, net: 0 };
+  for (const [day, item] of totals) {
+    if (day < week.firstDay || day > endDay) continue;
+    if (item.count) week.activeDays++;
+    week.count += item.count;
+    week.calories += item.calories;
+    week.minutes += item.minutes;
+    week.missing += item.missing;
+    week.net += item.net;
+  }
+  return week;
 }
 export function shortcutDescription(kind, note) {
   const text = note.trim().replace(/\s+/g, ' ');

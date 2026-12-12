@@ -1,6 +1,6 @@
 import { app } from './cloudbase-client.js';
-import { exerciseWeek, activityShortcuts, validDuration } from './activity-tools.mjs';
-import { MEALS, ACTIVITY_TYPES, todayShanghai, endDate, planDays, planProgress, difference, totalDifference, targetKcal, validCalories, describeDifference } from './calorie-math.mjs';
+import { dailyTotals, monthDates, weekTotals, activityShortcuts, validDuration } from './activity-tools.mjs';
+import { MEALS, ACTIVITY_TYPES, todayShanghai, endDate, planDays, planProgress, difference, targetKcal, validCalories, describeDifference } from './calorie-math.mjs';
 
 const $ = id => document.getElementById(id);
 const { adminUid } = window.CLOUDBASE_CONFIG;
@@ -12,6 +12,8 @@ let plan = defaultPlan(), meals = [], entries = [], fixedShortcuts = [], loaded 
 const drafts = {};
 const editors = { snack: blankEditor(), exercise: blankEditor() };
 let summaryDay = todayShanghai();
+let calendarMonth = summaryDay.slice(0, 7);
+let totals = new Map();
 
 $('date').value = todayShanghai();
 $('date').max = todayShanghai();
@@ -22,6 +24,8 @@ function selectedDay() { return $('date').value; }
 function validDay(day) { return /^\d{4}-\d{2}-\d{2}$/.test(day) && day <= todayShanghai(); }
 function controls() {
   document.querySelectorAll('button').forEach(b => { b.disabled = busy || (!loaded && !!b.closest('#meals, #activities, #settings-form')); });
+  $('next-month').disabled = busy || calendarMonth >= summaryDay.slice(0, 7);
+  $('prev-month').disabled = busy || calendarMonth === '0001-01';
   $('date').disabled = busy;
   document.querySelectorAll('#meals input, #activities input').forEach(i => { i.disabled = busy || !loaded; });
 }
@@ -109,17 +113,19 @@ function activityCard(kind, day) {
   return card;
 }
 function render() {
-  const day = selectedDay(), dayMeals = meals.filter(r => r.day === day && MEALS.includes(r.meal)), dayEntries = entries.filter(r => r.day === day);
+  const day = selectedDay();
+  totals = dailyTotals(meals, entries);
+  const selected = totals.get(day) ?? { intake: 0, meals: 0, net: 0 };
   renderPlanSummary();
   $('start-date').value = plan.start_date;
   MEALS.forEach(m => { $(`base-${m}`).value = plan[m]; });
-  const intake = [...dayMeals, ...dayEntries.filter(r => r.kind === 'snack')].reduce((n, r) => n + r.calories, 0);
-  $('intake').textContent = loaded ? `${intake.toLocaleString()} 千卡` : '—';
-  $('coverage').textContent = loaded ? `${dayMeals.length} / 3 餐已记录` : '登录后查看';
-  $('day-diff').textContent = loaded ? `${totalDifference([...dayMeals, ...dayEntries]).toLocaleString()} 千卡` : '—';
+  $('intake').textContent = loaded ? `${selected.intake.toLocaleString()} 千卡` : '—';
+  $('coverage').textContent = loaded ? `${selected.meals} / 3 餐已记录` : '登录后查看';
+  $('day-diff').textContent = loaded ? `${selected.net.toLocaleString()} 千卡` : '—';
   $('meals').replaceChildren(...MEALS.map(m => mealCard(m, day)));
   $('activities').replaceChildren(...ACTIVITY_TYPES.map(k => activityCard(k, day)));
   renderWeek(day);
+  renderCalendar();
   controls();
 }
 function renderPlanSummary() {
@@ -138,26 +144,101 @@ function renderPlanSummary() {
 }
 function refreshPlanDay() {
   const today = todayShanghai();
-  if (today !== summaryDay) { $('date').max = today; renderPlanSummary(); }
+  if (today !== summaryDay) {
+    $('date').max = today;
+    renderPlanSummary();
+    renderCalendar();
+    controls();
+  }
 }
 setInterval(refreshPlanDay, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshPlanDay(); });
 function renderWeek(day) {
-  const week = exerciseWeek(entries, day);
-  const firstDay = week.days[0].day;
-  $('week-range').textContent = `${firstDay} 至 ${day}`;
-  const records = [...meals.filter(r => MEALS.includes(r.meal)), ...entries];
-  const net = totalDifference(records.filter(r => r.day >= firstDay && r.day <= day));
-  $('week-net').textContent = loaded ? `${net.toLocaleString()} 千卡` : '—';
-  $('week-summary').textContent = loaded ? `${week.count} 次运动 · ${week.activeDays} 天有运动 · ${week.calories.toLocaleString()} 千卡 · 已记录时长 ${week.minutes} 分钟${week.missing ? `（另有 ${week.missing} 条时长待补充）` : ''}` : '登录后查看';
-  const list = $('week-days'); list.replaceChildren();
-  if (!loaded) return;
-  for (const item of week.days) {
-    const row = document.createElement('li');
-    const time = item.missing && !item.minutes ? `${item.missing} 条时长待补充` : `${item.minutes} 分钟${item.missing ? `，另有 ${item.missing} 条时长待补充` : ''}`;
-    row.textContent = `${item.day.slice(5)}　${item.count} 次 · ${item.calories} 千卡 · ${time}`;
-    list.append(row);
+  const week = weekTotals(totals, day);
+  $('week-range').textContent = `${week.firstDay} 至 ${day}`;
+  $('week-net').textContent = loaded ? `${week.net.toLocaleString()} 千卡` : '—';
+  const duration = week.missing && !week.minutes ? '待补充' : `${week.minutes} 分钟`;
+  $('week-time').textContent = loaded ? duration : '—';
+  const pending = week.missing ? ` · ${week.missing} 条时长待补` : '';
+  $('week-summary').textContent = loaded ? `${week.activeDays} 天 · ${week.count} 次 · 消耗 ${week.calories.toLocaleString()} 千卡${pending}` : '登录后查看';
+}
+
+function calendarCell(day) {
+  const item = totals.get(day);
+  const cell = document.createElement('td');
+  const future = day > summaryDay;
+  const outside = !day.startsWith(calendarMonth);
+  const content = document.createElement(future ? 'div' : 'button');
+  content.className = 'calendar-day';
+  cell.classList.toggle('outside', outside);
+  cell.classList.toggle('future', future);
+  const date = document.createElement('strong');
+  const number = Number(day.slice(8));
+  date.textContent = outside ? `${Number(day.slice(5, 7))}/${number}` : number;
+  if (day === summaryDay) date.setAttribute('aria-current', 'date');
+  content.append(date);
+  if (!future) {
+    content.type = 'button';
+    content.dataset.day = day;
+    content.setAttribute('aria-pressed', String(day === selectedDay()));
+    content.setAttribute('aria-label', `${day}，暂无记录`);
   }
+  if (item && !future) {
+    let minutes = item.minutes;
+    let time = `${minutes} 分钟`;
+    if (item.missing) {
+      time = (minutes ? `已记录 ${time}，` : '') + `${item.missing} 条时长待补`;
+      minutes = minutes ? `${minutes}+` : '待补';
+    }
+    content.title = `${day}，已记录 ${item.meals} 餐，摄入 ${item.intake} 千卡，运动 ${item.count} 次，消耗 ${item.calories} 千卡，${time}，净减少 ${item.net} 千卡`;
+    content.setAttribute('aria-label', content.title);
+    for (const value of [item.intake, item.calories, minutes, item.net]) {
+      const line = document.createElement('span');
+      line.textContent = value;
+      content.append(line);
+    }
+    content.lastElementChild.className = item.net < 0 ? 'net over' : 'net';
+  } else if (!future) {
+    content.append('—');
+  }
+  cell.append(content);
+  return cell;
+}
+
+function renderCalendar() {
+  $('calendar').hidden = !loaded;
+  const body = $('calendar-days');
+  body.replaceChildren();
+  if (!loaded) return;
+  const [year, month] = calendarMonth.split('-');
+  $('calendar-month').textContent = `${year} 年 ${Number(month)} 月`;
+  const days = monthDates(calendarMonth);
+  for (let index = 0; index < days.length; index += 7) {
+    const row = body.insertRow();
+    const labels = document.createElement('th');
+    labels.scope = 'row';
+    labels.innerHTML = '<span>摄入</span><span>消耗</span><span>时长</span><span>净减少</span>';
+    row.append(labels, ...days.slice(index, index + 7).map(calendarCell));
+  }
+}
+
+function shiftMonth(offset) {
+  const date = new Date(calendarMonth + '-01T00:00:00Z');
+  date.setUTCMonth(date.getUTCMonth() + offset);
+  calendarMonth = date.toISOString().slice(0, 7);
+  renderCalendar();
+  controls();
+}
+
+function selectDay(day) {
+  if (!validDay(day)) day = todayShanghai();
+  if (day !== $('date').dataset.selected) {
+    for (const kind of ACTIVITY_TYPES) editors[kind] = blankEditor();
+  }
+  $('date').dataset.selected = day;
+  $('date').value = day;
+  calendarMonth = day.slice(0, 7);
+  render();
 }
 async function requireAdmin() { const data = checked(await auth.getSession()); if (!admin(data?.session)) { clearPrivate(); throw new Error('请先用 homer 登录。'); } }
 function clearPrivate() {
@@ -204,7 +285,17 @@ $('retry').addEventListener('click', () => void run(async () => {
   allowed = true; $('login').hidden = true; $('logout').hidden = false;
   await load(); status('已从云端读取。');
 }));
-$('date').addEventListener('change', () => { if (!validDay(selectedDay())) $('date').value = todayShanghai(); for (const kind of ACTIVITY_TYPES) editors[kind] = blankEditor(); render(); });
+$('date').dataset.selected = selectedDay();
+$('date').addEventListener('change', () => selectDay(selectedDay()));
+$('prev-month').addEventListener('click', () => shiftMonth(-1));
+$('next-month').addEventListener('click', () => shiftMonth(1));
+$('calendar-today').addEventListener('click', () => selectDay(todayShanghai()));
+$('calendar-days').addEventListener('click', event => {
+  const button = event.target.closest('button[data-day]');
+  if (!button || busy) return;
+  selectDay(button.dataset.day);
+  $('calendar-days').querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+});
 $('login').addEventListener('submit', event => { event.preventDefault(); void run(async () => {
   status('正在登录…'); const password = $('password').value; $('password').value = '';
   checked(await auth.signInWithPassword({ username: $('username').value.trim(), password }));
