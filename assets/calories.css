@@ -16,24 +16,27 @@
 .calendar-bar button{padding:7px 12px;font-size:14px;color:#385940}
 .calendar-key{line-height:1.6;margin:0 0 12px}
 .calendar-scroll{overflow-x:auto}
-#calendar table{width:100%;min-width:324px;table-layout:fixed;border-collapse:collapse;font-size:14px;text-align:center;--line:22px;--date:32px}
+#calendar table{width:100%;min-width:328px;table-layout:fixed;border-collapse:collapse;font-size:14px;text-align:center;--line:22px;--date:36px}
 #calendar th{font-weight:400;color:#62715c}
 #calendar thead th{padding:10px 0;background:#f2f5ee}
-#calendar th:first-child{width:68px}
-#calendar tbody th{padding:var(--date) 0 0;font-size:13px;line-height:var(--line)}
+#calendar th:first-child{width:84px}
+#calendar tbody th{padding:0 0 8px;vertical-align:top;font-size:13px;line-height:var(--line)}
 #calendar tbody span{display:block}
 #calendar tr{border-bottom:1px solid #e2e8de}
 #calendar td{padding:0;border-left:1px solid #e9ede4;vertical-align:top}
-.calendar-day{width:100%;display:block;min-height:calc(var(--date) + 4 * var(--line) + 12px);padding:6px 0;border:0;border-radius:0;background:transparent;color:#394e3e;line-height:var(--line);text-align:center;overflow-wrap:anywhere}
+.calendar-day{width:100%;display:block;min-height:calc(var(--date) + 4 * var(--line) + 14px);padding:0 0 8px;border:0;border-radius:0;background:transparent;color:#394e3e;line-height:var(--line);text-align:center;overflow-wrap:anywhere}
 button.calendar-day{display:flex;flex-direction:column;align-items:center}
-.calendar-day strong{display:block;height:var(--date);line-height:var(--date);font-size:15px}
+#calendar tbody strong{display:block;width:100%;height:var(--date);line-height:var(--date);margin-bottom:6px;background:#e0ebdb;color:#294b34;box-shadow:inset 0 -1px #ceddc8}
+.calendar-day strong{font-size:17px}
 .calendar-day strong[aria-current]{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
 .calendar-day .net{color:#347046;font-weight:650}
 .calendar-day .over{color:#aa4a2e}
 #calendar .outside{background:#f6f7f3}
-.outside strong,.future strong{color:#7b8678;font-weight:400}
+#calendar .future strong{color:#64745f}
+#calendar .outside strong{background:#ebeee7;color:#61705e;font-size:14px}
 button.calendar-day:hover,.calendar-bar button:enabled:hover{background:#eff3ea}
-button.calendar-day[aria-pressed=true]{background:#e6efde;box-shadow:inset 0 0 0 2px #5d8156;border-radius:6px}
+button.calendar-day[aria-pressed=true]{background:#e6efde;box-shadow:inset 0 0 0 2px #385940}
+#calendar [aria-pressed=true] strong{background:#385940;color:white;box-shadow:none}
 button.calendar-day:focus-visible{outline-offset:-3px}
 @media(max-width:720px){
   .week-panel{margin-inline:-10px;padding:15px 10px}
@@ -43,8 +46,9 @@ button.calendar-day:focus-visible{outline-offset:-3px}
   .week-guide{margin-top:10px}
   .calendar-bar h3{font-size:16px}
   .calendar-bar button{padding:7px 9px}
-  #calendar table{font-size:12px;--line:19px;--date:27px}
-  #calendar th:first-child{width:40px}
+  #calendar table{font-size:12px;--line:20px;--date:32px}
+  #calendar th:first-child{width:58px}
   #calendar tbody th{font-size:12px}
-  .calendar-day strong{font-size:13px}
+  .calendar-day strong{font-size:15px}
+  #calendar .outside strong{font-size:12px}
 }

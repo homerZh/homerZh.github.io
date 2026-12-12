@@ -159,7 +159,7 @@ function renderWeek(day) {
   $('week-net').textContent = loaded ? `${week.net.toLocaleString()} 千卡` : '—';
   const duration = week.missing && !week.minutes ? '待补充' : `${week.minutes} 分钟`;
   $('week-time').textContent = loaded ? duration : '—';
-  const pending = week.missing ? ` · ${week.missing} 条时长待补` : '';
+  const pending = week.missing ? ` · ${week.missing} 条运动时长待补充` : '';
   $('week-summary').textContent = loaded ? `${week.activeDays} 天 · ${week.count} 次 · 消耗 ${week.calories.toLocaleString()} 千卡${pending}` : '登录后查看';
 }
 
@@ -174,7 +174,7 @@ function calendarCell(day) {
   cell.classList.toggle('future', future);
   const date = document.createElement('strong');
   const number = Number(day.slice(8));
-  date.textContent = outside ? `${Number(day.slice(5, 7))}/${number}` : number;
+  date.textContent = outside ? `${Number(day.slice(5, 7))}/${number}` : `${number}日`;
   if (day === summaryDay) date.setAttribute('aria-current', 'date');
   content.append(date);
   if (!future) {
@@ -185,12 +185,12 @@ function calendarCell(day) {
   }
   if (item && !future) {
     let minutes = item.minutes;
-    let time = `${minutes} 分钟`;
+    let time = `运动时长 ${minutes} 分钟`;
     if (item.missing) {
-      time = (minutes ? `已记录 ${time}，` : '') + `${item.missing} 条时长待补`;
+      time = (minutes ? `已记录 ${time}，` : '') + `${item.missing} 条运动时长待补充`;
       minutes = minutes ? `${minutes}+` : '待补';
     }
-    content.title = `${day}，已记录 ${item.meals} 餐，摄入 ${item.intake} 千卡，运动 ${item.count} 次，消耗 ${item.calories} 千卡，${time}，净减少 ${item.net} 千卡`;
+    content.title = `${day}，已记录 ${item.meals} 餐，热量摄入 ${item.intake} 千卡，运动 ${item.count} 次，运动消耗 ${item.calories} 千卡，${time}，净减少 ${item.net} 千卡`;
     content.setAttribute('aria-label', content.title);
     for (const value of [item.intake, item.calories, minutes, item.net]) {
       const line = document.createElement('span');
@@ -217,7 +217,7 @@ function renderCalendar() {
     const row = body.insertRow();
     const labels = document.createElement('th');
     labels.scope = 'row';
-    labels.innerHTML = '<span>摄入</span><span>消耗</span><span>时长</span><span>净减少</span>';
+    labels.innerHTML = '<strong>日期</strong><span>热量摄入</span><span>运动消耗</span><span>运动时长</span><span>净减少</span>';
     row.append(labels, ...days.slice(index, index + 7).map(calendarCell));
   }
 }
